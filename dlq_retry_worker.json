@@ -1,0 +1,96 @@
+{
+  "name": "DLQ_RETRY_WORKER",
+  "nodes": [
+    {
+      "parameters": {
+        "interval": 2
+      },
+      "id": "Cron",
+      "name": "Every 2 Minutes",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://UPSTASH_REDIS_URL/lpop/dead_queue",
+        "jsonParameters": true,
+        "options": {}
+      },
+      "id": "Pull_DLQ",
+      "name": "Pull Dead Job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json !== null}}",
+              "operation": "isTrue"
+            }
+          ]
+        }
+      },
+      "id": "Job_Exists",
+      "name": "Job Exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "workflowId": "MASTER_ORCHESTRATOR",
+        "options": {},
+        "input": {
+          "json": "={{$json}}"
+        }
+      },
+      "id": "Retry_Master",
+      "name": "Retry Master Workflow",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [720, 0]
+    }
+  ],
+  "connections": {
+    "Every 2 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Pull Dead Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pull Dead Job": {
+      "main": [
+        [
+          {
+            "node": "Job Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Job Exists?": {
+      "main": [
+        [
+          {
+            "node": "Retry Master Workflow",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  ],
+  "active": true
+}

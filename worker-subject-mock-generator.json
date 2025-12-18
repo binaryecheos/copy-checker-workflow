@@ -1,0 +1,159 @@
+{
+  "name": "Worker - Subject Mock Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "worker/mock-generator",
+        "responseMode": "onReceived"
+      },
+      "id": "Worker_Webhook",
+      "name": "Worker Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.job_type}}",
+              "operation": "equals",
+              "value2": "EXAM_CREATE"
+            }
+          ]
+        }
+      },
+      "id": "Validate_Job",
+      "name": "Validate Job Type",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "json": [
+            {
+              "name": "payload",
+              "value": "={{$json.payload}}"
+            }
+          ]
+        }
+      },
+      "id": "Extract_Payload",
+      "name": "Extract Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "batchSize": 1
+      },
+      "id": "Split_Topics",
+      "name": "Split Topics",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [720, 0]
+    },
+    {
+      "parameters": {
+        "url": "https://OPENAI-COMPATIBLE-ENDPOINT/chat/completions",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 4000
+        },
+        "bodyParametersJson": "{\n  \"model\": \"YOUR_MODEL_NAME\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are an academic exam question generator.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Generate {{$json.payload.mcq}} MCQs and {{$json.payload.subjective}} subjective questions for class {{$json.payload.class}} on topic {{$json.payload.topics[$itemIndex]}} from {{$json.payload.book}}. Return strict JSON.\"\n    }\n  ]\n}"
+      },
+      "id": "LLM_Generator",
+      "name": "LLM Question Generator",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [960, 0]
+    },
+    {
+      "parameters": {
+        "url": "https://OPENAI-COMPATIBLE-ENDPOINT/chat/completions",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {
+          "retryOnFail": true,
+          "maxTries": 2,
+          "waitBetweenTries": 3000
+        },
+        "bodyParametersJson": "{\n  \"model\": \"YOUR_MODEL_NAME\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a verifier ensuring correctness, difficulty balance, and no duplicates.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Verify and refine the following questions:\\n{{$json}}\"\n    }\n  ]\n}"
+      },
+      "id": "Verifier_Agent",
+      "name": "Verifier Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1200, 0]
+    },
+    {
+      "parameters": {
+        "url": "https://YOUR-STORAGE-ENDPOINT/questions",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 5000
+        },
+        "bodyParametersJson": "={{$json}}"
+      },
+      "id": "Store_Output",
+      "name": "Store Questions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1440, 0]
+    },
+    {
+      "parameters": {
+        "responseData": {
+          "status": "completed",
+          "exam_id": "={{$json.payload.exam_id}}",
+          "subject": "={{$json.payload.subject}}"
+        },
+        "responseCode": 200
+      },
+      "id": "Respond_Worker",
+      "name": "Respond Worker",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1680, 0]
+    }
+  ],
+  "connections": {
+    "Worker Webhook": {
+      "main": [[{ "node": "Validate Job Type", "type": "main", "index": 0 }]]
+    },
+    "Validate Job Type": {
+      "main": [[{ "node": "Extract Payload", "type": "main", "index": 0 }], []]
+    },
+    "Extract Payload": {
+      "main": [[{ "node": "Split Topics", "type": "main", "index": 0 }]]
+    },
+    "Split Topics": {
+      "main": [[{ "node": "LLM Question Generator", "type": "main", "index": 0 }], []]
+    },
+    "LLM Question Generator": {
+      "main": [[{ "node": "Verifier Agent", "type": "main", "index": 0 }]]
+    },
+    "Verifier Agent": {
+      "main": [[{ "node": "Store Questions", "type": "main", "index": 0 }]]
+    },
+    "Store Questions": {
+      "main": [[{ "node": "Respond Worker", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

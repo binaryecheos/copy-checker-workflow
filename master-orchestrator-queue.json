@@ -1,0 +1,156 @@
+{
+  "name": "Master Orchestrator - Queue Based",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "exam/orchestrate",
+        "responseMode": "onReceived"
+      },
+      "id": "Webhook_Entry",
+      "name": "Webhook Entry",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "exam_id",
+              "value": "={{$json.exam_id}}"
+            },
+            {
+              "name": "class",
+              "value": "={{$json.class}}"
+            }
+          ],
+          "json": [
+            {
+              "name": "subjects",
+              "value": "={{$json.subjects}}"
+            },
+            {
+              "name": "students",
+              "value": "={{$json.students || []}}"
+            }
+          ]
+        }
+      },
+      "id": "Normalize_Input",
+      "name": "Normalize Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "job_type",
+              "value": "EXAM_CREATE"
+            }
+          ],
+          "json": [
+            {
+              "name": "payload",
+              "value": "={{$json}}"
+            }
+          ]
+        }
+      },
+      "id": "Create_Job",
+      "name": "Create Job Envelope",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "url": "https://YOUR-BACKEND-QUEUE-ENDPOINT/jobs",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 5000
+        },
+        "bodyParametersJson": "={{$json}}"
+      },
+      "id": "Push_To_Queue",
+      "name": "Push Job To Queue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [720, 0]
+    },
+    {
+      "parameters": {
+        "responseData": {
+          "status": "accepted",
+          "exam_id": "={{$json.payload.exam_id}}",
+          "message": "Job queued successfully"
+        },
+        "responseCode": 202
+      },
+      "id": "Respond_OK",
+      "name": "Respond Accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [960, 0]
+    }
+  ],
+  "connections": {
+    "Webhook Entry": {
+      "main": [
+        [
+          {
+            "node": "Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Input": {
+      "main": [
+        [
+          {
+            "node": "Create Job Envelope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Job Envelope": {
+      "main": [
+        [
+          {
+            "node": "Push Job To Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Push Job To Queue": {
+      "main": [
+        [
+          {
+            "node": "Respond Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

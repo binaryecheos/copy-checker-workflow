@@ -1,0 +1,179 @@
+{
+  "name": "Worker - Copy Checker",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "worker/copy-checker",
+        "responseMode": "onReceived"
+      },
+      "id": "Worker_Webhook",
+      "name": "Worker Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.job_type}}",
+              "operation": "equals",
+              "value2": "COPY_CHECK"
+            }
+          ]
+        }
+      },
+      "id": "Validate_Job",
+      "name": "Validate Job Type",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "json": [
+            {
+              "name": "payload",
+              "value": "={{$json.payload}}"
+            }
+          ]
+        }
+      },
+      "id": "Extract_Payload",
+      "name": "Extract Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "url": "https://OCR-API-ENDPOINT",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 5000
+        },
+        "bodyParametersJson": "{\n  \"source\": \"{{$json.payload.answers}}\"\n}"
+      },
+      "id": "OCR_Extract",
+      "name": "OCR Extract Answers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [720, 0]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "student_text",
+              "value": "={{$json.text || $json.ParsedText || ''}}"
+            }
+          ]
+        }
+      },
+      "id": "Clean_Text",
+      "name": "Clean OCR Text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [960, 0]
+    },
+    {
+      "parameters": {
+        "batchSize": 1
+      },
+      "id": "Split_Questions",
+      "name": "Split Questions",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [1200, 0]
+    },
+    {
+      "parameters": {
+        "url": "https://OPENAI-COMPATIBLE-ENDPOINT/chat/completions",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 4000
+        },
+        "bodyParametersJson": "{\n  \"model\": \"YOUR_MODEL_NAME\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are an exam evaluator. Score answers fairly even if phrasing differs.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Ideal answer:\\n{{$json.payload.questions[$itemIndex].ideal_answer}}\\n\\nStudent answer:\\n{{$json.student_text}}\\n\\nReturn JSON with score (0-10), reasoning, grammar_score, correctness_score.\"\n    }\n  ]\n}"
+      },
+      "id": "LLM_Evaluator",
+      "name": "LLM Answer Evaluator",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1440, 0]
+    },
+    {
+      "parameters": {
+        "url": "https://YOUR-STORAGE-ENDPOINT/results",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {
+          "retryOnFail": true,
+          "maxTries": 3,
+          "waitBetweenTries": 5000
+        },
+        "bodyParametersJson": "{\n  \"exam_id\": \"{{$json.payload.exam_id}}\",\n  \"student_id\": \"{{$json.payload.student_id}}\",\n  \"result\": {{$json}}\n}"
+      },
+      "id": "Store_Result",
+      "name": "Store Result",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1680, 0]
+    },
+    {
+      "parameters": {
+        "responseData": {
+          "status": "evaluated",
+          "student_id": "={{$json.payload.student_id}}"
+        },
+        "responseCode": 200
+      },
+      "id": "Respond_Worker",
+      "name": "Respond Worker",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1920, 0]
+    }
+  ],
+  "connections": {
+    "Worker Webhook": {
+      "main": [[{ "node": "Validate Job Type", "type": "main", "index": 0 }]]
+    },
+    "Validate Job Type": {
+      "main": [[{ "node": "Extract Payload", "type": "main", "index": 0 }], []]
+    },
+    "Extract Payload": {
+      "main": [[{ "node": "OCR Extract Answers", "type": "main", "index": 0 }]]
+    },
+    "OCR Extract Answers": {
+      "main": [[{ "node": "Clean OCR Text", "type": "main", "index": 0 }]]
+    },
+    "Clean OCR Text": {
+      "main": [[{ "node": "Split Questions", "type": "main", "index": 0 }]]
+    },
+    "Split Questions": {
+      "main": [[{ "node": "LLM Answer Evaluator", "type": "main", "index": 0 }], []]
+    },
+    "LLM Answer Evaluator": {
+      "main": [[{ "node": "Store Result", "type": "main", "index": 0 }]]
+    },
+    "Store Result": {
+      "main": [[{ "node": "Respond Worker", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

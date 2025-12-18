@@ -1,0 +1,84 @@
+{
+  "name": "GLOBAL_ERROR_HANDLER",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ErrorTrigger",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {
+              "name": "workflow",
+              "value": "={{$json.workflow.name}}"
+            },
+            {
+              "name": "node",
+              "value": "={{$json.node.name}}"
+            },
+            {
+              "name": "error",
+              "value": "={{$json.error.message}}"
+            }
+          ],
+          "json": [
+            {
+              "name": "input",
+              "value": "={{$json.execution.lastNodeExecuted}}"
+            }
+          ]
+        }
+      },
+      "id": "Normalize_Error",
+      "name": "Normalize Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://UPSTASH_REDIS_URL/rpush/dead_queue",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={{$json}}"
+      },
+      "id": "Push_Dead_Queue",
+      "name": "Push to Dead Queue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 2,
+      "position": [480, 0]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Error": {
+      "main": [
+        [
+          {
+            "node": "Push to Dead Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true
+}

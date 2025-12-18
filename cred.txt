@@ -1,0 +1,2 @@
+OPENROUTER_API_KEY = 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
+email service-n8n@n8n-cred-481410.iam.gserviceaccount.com
