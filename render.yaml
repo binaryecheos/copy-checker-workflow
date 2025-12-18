@@ -1,0 +1,62 @@
+# Render Infrastructure as Code Configuration
+# Deploy with: render deploy --file render.yaml
+
+services:
+  # Frontend: React + Vite + Tailwind CSS
+  - type: web
+    name: n8n-exam-frontend
+    runtime: node
+    region: oregon
+    plan: free
+    buildCommand: cd frontend && npm install && npm run build
+    startCommand: cd frontend && npm run preview -- --host 0.0.0.0 --port 3000
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: VITE_API_URL
+        scope: build
+        value: https://n8n-exam-backend.onrender.com
+      - key: VITE_API_KEY
+        scope: build
+        sync: false
+
+  # Backend: FastAPI Web Service
+  - type: web
+    name: n8n-exam-backend
+    runtime: python
+    region: oregon
+    plan: free
+    buildCommand: pip install -r backends/requirements.txt
+    startCommand: cd backends && uvicorn main:app --host 0.0.0.0 --port 10000
+    envVars:
+      - key: REDIS_URL
+        sync: false
+      - key: REDIS_TOKEN
+        sync: false
+      - key: API_KEY
+        sync: false
+      - key: N8N_MASTER_WEBHOOK
+        sync: false
+      - key: N8N_API_KEY
+        sync: false
+      - key: POLL_INTERVAL
+        value: "1.0"
+
+  # Dispatcher: Background Worker (Python)
+  - type: background_worker
+    name: n8n-exam-dispatcher
+    runtime: python
+    region: oregon
+    plan: free
+    buildCommand: pip install -r backends/requirements.txt
+    startCommand: cd backends && python dispatcher.py
+    envVars:
+      - key: REDIS_URL
+        sync: false
+      - key: REDIS_TOKEN
+        sync: false
+      - key: N8N_MASTER_WEBHOOK
+        sync: false
+      - key: N8N_API_KEY
+        sync: false
+      - key: POLL_INTERVAL
+        value: "1.0"
