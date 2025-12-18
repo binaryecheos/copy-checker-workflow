@@ -40,14 +40,13 @@ services:
         value: "1.0"
 
   # Dispatcher: Background Worker (Python)
-  - type: background_worker
+  - type: worker
     name: n8n-exam-dispatcher
     runtime: python
     region: oregon
     plan: free
     buildCommand: pip install -r backends/requirements.txt
     startCommand: cd backends && python dispatcher.py
-    preDeployCommand: echo "Dispatcher ready"
     envVars:
       - key: REDIS_URL
         sync: false
