@@ -1,5 +1,6 @@
 # Render Infrastructure as Code Configuration
 # Deploy with: render deploy --file render.yaml
+# Note: This is a reference file. Use Render UI for actual deployment.
 
 services:
   # Frontend: React + Vite + Tailwind CSS
@@ -10,13 +11,10 @@ services:
     plan: free
     buildCommand: cd frontend && npm install && npm run build
     startCommand: cd frontend && npm run preview -- --host 0.0.0.0 --port 3000
-    staticPublishPath: frontend/dist
     envVars:
       - key: VITE_API_URL
-        scope: build
         value: https://n8n-exam-backend.onrender.com
       - key: VITE_API_KEY
-        scope: build
         sync: false
 
   # Backend: FastAPI Web Service
@@ -49,6 +47,7 @@ services:
     plan: free
     buildCommand: pip install -r backends/requirements.txt
     startCommand: cd backends && python dispatcher.py
+    schedule: "*/5 * * * *"
     envVars:
       - key: REDIS_URL
         sync: false
