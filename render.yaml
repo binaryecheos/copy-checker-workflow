@@ -47,7 +47,7 @@ services:
     plan: free
     buildCommand: pip install -r backends/requirements.txt
     startCommand: cd backends && python dispatcher.py
-    schedule: "*/5 * * * *"
+    preDeployCommand: echo "Dispatcher ready"
     envVars:
       - key: REDIS_URL
         sync: false
